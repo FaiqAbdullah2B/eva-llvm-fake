@@ -15,7 +15,10 @@
 
 class EvaLLVM {
 public:
-    EvaLLVM() { moduleInit(); }
+    EvaLLVM() { 
+        moduleInit();
+        setupExternFunctions();
+    }
 
     /*
      * Executes a program
@@ -49,11 +52,8 @@ private:
         // 2. Compile main body
         auto result = gen(/* ast */);
 
-        // Casr the i32 to return from main
-        auto i32Result = 
-            builder->CreateIntCast(result, builder->getInt32Ty(), true /*signed*/);
 
-        builder->CreateRet(i32Result);
+        builder->CreateRet(builder->getInt32(0));
     }
 
     /*
@@ -64,9 +64,30 @@ private:
         // return builder->getInt32(42);
 
         // strings
-        return builder->CreateGlobalStringPtr("Hello, World\n");    
+        auto str = builder->CreateGlobalStringPtr("Hello, World\n");    
+
+        // call to print
+        auto printfFn = module->getFunction("printf");
+
+        // args:
+        std::vector<llvm::Value*> args{str};
+
+        return builder->CreateCall(printfFn, args);
     }
 
+    /*
+     * Define external functions (from libc++)
+     */
+    void setupExternFunctions() {
+        // i8* to substitute for char*, void*, etc
+        auto bytePtrTy = builder->getInt8Ty()->getPointerTo();
+        // int printf(const char* format, ...)
+        module->getOrInsertFunction("printf", llvm::FunctionType::get(
+            /* return type */ builder->getInt32Ty(),
+            /* format arg */ bytePtrTy,
+            /* vararg */ true
+        ));
+    }
     /*
      * Creates a Function
      */
